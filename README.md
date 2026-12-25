@@ -39,3 +39,11 @@ python3 render.py lap.json "input.mp4" "bszzz_new.mp4"
 - 示例的本人时间为 17.334、19.419、14.965，合计 51.718。Azaelx 的第一段录像按首末帧估计 52.03 秒，开头过线位置不完整，无法验证自报的 51.5 秒。本版明确使用自报 51.500 秒按 511∶596∶454 分配，对手约 16.859、19.663、14.978 秒。差值 +0.48、−0.24、−0.01、+0.22 均标 EST.。S3 小于一帧，不足以认定实际领先。底栏独立取三位，主时间直接从原始帧差取两位，故 S3 显示 14.96。
 - 脚本默认处理横屏固定帧率视频，适用于本项目的短圈。没有自动识别赛道或自动寻找最快圈的模型。模板内没有完整视频，数字为从本人素材提取的灰度字形，Montserrat 字体许可见 assets/OFL.txt。
 
+## 致谢 · Credits
+
+感谢 [GuoKui](https://github.com/guokui12) 分享卡丁车飞行圈视频和 AI 辅助剪辑流程。bszzz 的计时器设计和制作思路受到这两份作品的启发。
+
+- [B 站原视频 · BV1kjkQzrESv](https://www.bilibili.com/video/BV1kjkQzrESv/)
+- [GitHub 原项目 · F1 Style Pole Lap Template 4 Agents](https://github.com/guokui12/f1-style-pole-lap-template-4-agents)
+
+bszzz 在自己的 GoPro 车载画面上进一步定制了数字字形、分段对比、整圈差值和计时器切换动画。
