@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.mp4
+*.MP4
+*.mov
+*.MOV
+lap.json
+check.png
+.DS_Store

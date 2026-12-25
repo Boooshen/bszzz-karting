@@ -1,2 +1,41 @@
-# bszzz-karting
-bszzz Karting Broadcast V4 · GoPro 最快圈计时器、分段对比和制作提示词
+# bszzz · Broadcast V4
+
+**最快调用**　上传新素材，发送「读取 Boooshen/bszzz-karting 的 PROMPT.md，按 V4 做这次最快圈，交付 MP4」。需要沿用上次同赛道对手时补一句「对手沿用 Azaelx 51.5 秒估算版」。换对手就上传对手视频并写昵称。
+
+[制作指令和赛道过点截图](PROMPT.md) · [配置示例](example.json)
+
+![V4 六种计时状态](preview.png)
+
+## 选用哪份配置
+
+| 任务 | 配置 | 需要换掉的内容 |
+|---|---|---|
+| 继续对比 Azaelx，限原赛道原分段 | example.json | 本人的 fps 和 frames，保留 reference |
+| 新对手实测 | new_driver.json | 双方帧率、过点帧号和新昵称，示例为测试数据 |
+| 单人 | solo.json | 本人的 fps 和 frames，隐藏 GAP |
+
+所有帧号均为示例。新对手需要估算时，用 estimate 和 target_seconds 指定对手圈速，脚本用该对手分段占比推算并标注 EST.。测量模式不填 target_seconds。
+
+## 本地复用
+
+需要 Python 3.10+、Pillow、FFmpeg 和 ffprobe。在解压后的本目录执行。脚本负责计时、动画与合成，过点需由助手或你逐帧确认。
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+cp example.json lap.json
+python3 render.py lap.json --preview check.png
+```
+
+编辑 lap.json 后重新预览，再导出。示例使用固定帧率的横向原片和 MP4 兼容音轨。可变帧率、旋转视频先标准化再标帧。自带字幕或计时器不会自动移除。导出文件须是新文件名。
+
+```bash
+python3 render.py lap.json "input.mp4" "bszzz_new.mp4"
+```
+
+- fps 用原片准确分数，如 60000/1001 或 30。frames 按起点、S1 末、S2 末、终点填四个帧号，均从实际输入片段的第 0 帧算起。若剪过片，重新标点或减掉剪掉的帧数。
+- reference 独立使用对手的帧率与帧号。也可填 `{"name":"对手的英文昵称","seconds":[17.1,19.6,15.2]}`，三个数是各段秒数。请用英文或数字昵称。没有参照时将 reference 设为 null。
+- 示例的本人时间为 17.334、19.419、14.965，合计 51.718。Azaelx 的第一段录像按首末帧估计 52.03 秒，开头过线位置不完整，无法验证自报的 51.5 秒。本版明确使用自报 51.500 秒按 511∶596∶454 分配，对手约 16.859、19.663、14.978 秒。差值 +0.48、−0.24、−0.01、+0.22 均标 EST.。S3 小于一帧，不足以认定实际领先。底栏独立取三位，主时间直接从原始帧差取两位，故 S3 显示 14.96。
+- 脚本默认处理横屏固定帧率视频，适用于本项目的短圈。没有自动识别赛道或自动寻找最快圈的模型。模板内没有完整视频，数字为从本人素材提取的灰度字形，Montserrat 字体许可见 assets/OFL.txt。
+

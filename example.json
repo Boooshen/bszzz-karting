@@ -1,0 +1,22 @@
+{
+  "driver": "bszzz",
+  "fps": "60000/1001",
+  "frames": [
+    215,
+    1254,
+    2418,
+    3315
+  ],
+  "reference": {
+    "name": "Azaelx",
+    "fps": "30",
+    "frames": [
+      0,
+      511,
+      1107,
+      1561
+    ],
+    "mode": "estimate",
+    "target_seconds": "51.500"
+  }
+}
