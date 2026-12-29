@@ -5,6 +5,8 @@ from fractions import Fraction
 from PIL import Image, ImageFont, ImageDraw
 assets=Path(__file__).resolve().parent/'assets'
 glyph={str(i):Image.open(assets/f'{i}.png').convert('L') for i in range(10)}
+with Image.open(assets/'bszzz-bz.png') as mark:
+ driver_mark=mark.convert('RGBA').resize((36,24),Image.Resampling.LANCZOS)
 def font(n):
  return ImageFont.truetype(str(assets/'Montserrat_700Bold.ttf'),n)
 ap=argparse.ArgumentParser()
@@ -76,16 +78,24 @@ def number(im,x,y,s,h,color):
    slot=round(.93*h)
    im.paste(color,(x+(slot-w)//2,y,x+(slot-w)//2+w,y+h),g.resize((w,h),Image.Resampling.LANCZOS))
    x+=slot
+# Antialias the outside edge once, including during the animated sector fills.
+panel_mask=Image.new('L',(372*6,128*6))
+ImageDraw.Draw(panel_mask).rounded_rectangle((0,0,372*6-1,128*6-1),radius=12*6,fill=255)
+panel_mask=panel_mask.resize((372,128),Image.Resampling.LANCZOS)
+def sector_bar(d,j,progress):
+ x=124*j
+ left,right=x+10,x+113
+ d.rounded_rectangle((left,118,right,120),radius=1,fill='#464656')
+ if progress>0:
+  end_x=left+round((right-left)*progress)
+  d.rounded_rectangle((left,118,end_x,120),radius=1,fill='#20e477' if green[j] else '#c854ff')
 def base(n):
  im=Image.new('RGBA',(372,128))
  d=ImageDraw.Draw(im)
- d.rectangle((0,0,371,125),'#181822')
+ d.rectangle((0,0,371,127),'#181822')
  d.rectangle((0,0,371,38),'#14141d')
- d.rectangle((0,38,371,40),'#5789cd')
- d.rectangle((0,120,371,123),'#546064')
- d.rectangle((0,125,371,126),'#111119')
- d.polygon([(23,14),(46,14),(41,26),(18,26)],'#ed6f55')
- d.polygon([(29,19),(48,19),(44,27),(25,27)],'#f4ba5b')
+ d.line((15,39,356,39),'#5789cd',1)
+ im.alpha_composite(driver_mark,(15,7))
  d.text((65,19),cfg.get('driver','bszzz'),'#fcfafa',font(20),anchor='lm')
  b=Image.new('RGBA',(216,216),'#14141d')
  p=ImageDraw.Draw(b)
@@ -96,8 +106,8 @@ def base(n):
  im.paste(b.resize((36,36),Image.Resampling.LANCZOS),(316,1))
  for j,(t,v) in enumerate(zip(bounds,[fmt(n,3) for n in spans])):
   x=124*j
+  sector_bar(d,j,float(n>=t))
   if n>=t:
-   d.rectangle((x,120,x+121,123),'#20e477' if green[j] else '#c854ff')
    d.text((x+16,105),'S'+str(j+1),'#51f592' if green[j] else '#db75ff',font(13),anchor='lm')
    number(im,x+43,99,v,12,'#51f592' if green[j] else '#db75ff')
   else:d.text((x+62,105),'S'+str(j+1),'#d9d9e1',font(13),anchor='mm')
@@ -179,21 +189,21 @@ def frame(n):
     im.paste(fresh,(x,bottom-dy))
   if k<15 and j<3:
    x=j*124
-   box=(x,93,x+122,120)
+   box=(x,93,x+122,118)
    im.paste(panels[j].crop(box),box)
    t=ease((k+1)/15)
-   d.rectangle((x,120,x+121,123),'#546064')
-   d.rectangle((x,120,x+round(121*t),123),'#c854ff' if not green[j] else '#20e477')
-   d.rectangle((x,93,x+121,119),bg)
+   d.rectangle((x,93,x+121,117),bg)
    prev=panels[j].crop(box)
    nxt=panels[j+1].crop(box)
-   h=round(27*smooth((k+1)/12))
-   im.paste(prev.crop((0,h,122,27)),(x,93))
-   im.paste(nxt.crop((0,0,122,h)),(x,120-h))
+   h=round(25*smooth((k+1)/12))
+   im.paste(prev.crop((0,h,122,25)),(x,93))
+   im.paste(nxt.crop((0,0,122,h)),(x,118-h))
+   sector_bar(d,j,t)
+ im.putalpha(panel_mask)
  return im
 
 if args.preview:
- sheet=Image.new('RGB',(372,128*6))
+ sheet=Image.new('RGBA',(372,128*6))
  for i,t in enumerate([start,a+hold1//2,b+hold1//2,end+hold1//2,end+hold1+hold2//2,end+hold1+hold2+round(fps)]):
   sheet.paste(frame(t),(0,128*i))
  sheet.save(args.preview)
