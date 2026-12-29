@@ -4,7 +4,7 @@
 
 [制作指令和赛道过点截图](PROMPT.md) · [配置示例](example.json)
 
-姓名栏使用 [BZ 矢量标志](assets/bszzz-bz.svg)。白色 B 内的镂空形成 Z，左上和右下的开口各有一段紫色短线。渲染时读取 [透明 PNG](assets/bszzz-bz.png)，更换图案后请同步更新两份素材和下方预览。
+姓名栏使用 [BZ 矢量标志](assets/bszzz-bz.svg)。白色 B 采用微圆角，内部镂空形成 Z，左上和右下的开口各有一段紫色短线。渲染时读取 [透明 PNG](assets/bszzz-bz.png)，更换图案后请同步更新两份素材和下方预览。
 
 ![V4 六种计时状态](preview.png)
 
