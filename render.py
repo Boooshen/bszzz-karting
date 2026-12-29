@@ -5,6 +5,8 @@ from fractions import Fraction
 from PIL import Image, ImageFont, ImageDraw
 assets=Path(__file__).resolve().parent/'assets'
 glyph={str(i):Image.open(assets/f'{i}.png').convert('L') for i in range(10)}
+with Image.open(assets/'bszzz-bz.png') as mark:
+ driver_mark=mark.convert('RGBA').resize((36,24),Image.Resampling.LANCZOS)
 def font(n):
  return ImageFont.truetype(str(assets/'Montserrat_700Bold.ttf'),n)
 ap=argparse.ArgumentParser()
@@ -84,8 +86,7 @@ def base(n):
  d.rectangle((0,38,371,40),'#5789cd')
  d.rectangle((0,120,371,123),'#546064')
  d.rectangle((0,125,371,126),'#111119')
- d.polygon([(23,14),(46,14),(41,26),(18,26)],'#ed6f55')
- d.polygon([(29,19),(48,19),(44,27),(25,27)],'#f4ba5b')
+ im.alpha_composite(driver_mark,(15,7))
  d.text((65,19),cfg.get('driver','bszzz'),'#fcfafa',font(20),anchor='lm')
  b=Image.new('RGBA',(216,216),'#14141d')
  p=ImageDraw.Draw(b)
