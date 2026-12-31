@@ -6,7 +6,7 @@ from PIL import Image, ImageFont, ImageDraw
 assets=Path(__file__).resolve().parent/'assets'
 glyph={str(i):Image.open(assets/f'{i}.png').convert('L') for i in range(10)}
 with Image.open(assets/'bszzz-bz.png') as mark:
- driver_mark=mark.convert('RGBA').resize((36,24),Image.Resampling.LANCZOS)
+ driver_mark=mark.convert('RGBA').resize((24,16),Image.Resampling.LANCZOS)
 def font(n):
  return ImageFont.truetype(str(assets/'Montserrat_700Bold.ttf'),n)
 ap=argparse.ArgumentParser()
@@ -81,7 +81,7 @@ def number(im,x,y,s,h,color):
 # Antialias the outside edge once, including during the animated sector fills.
 panel_mask=Image.new('L',(372*6,128*6))
 ImageDraw.Draw(panel_mask).rounded_rectangle((0,0,372*6-1,128*6-1),radius=12*6,fill=255)
-panel_mask=panel_mask.resize((372,128),Image.Resampling.LANCZOS)
+native_mask=panel_mask.resize((372,128),Image.Resampling.LANCZOS)
 def sector_bar(d,j,progress):
  x=124*j
  left,right=x+10,x+113
@@ -95,8 +95,8 @@ def base(n):
  d.rectangle((0,0,371,127),'#181822')
  d.rectangle((0,0,371,38),'#14141d')
  d.line((15,39,356,39),'#5789cd',1)
- im.alpha_composite(driver_mark,(15,7))
- d.text((65,19),cfg.get('driver','bszzz'),'#fcfafa',font(20),anchor='lm')
+ im.alpha_composite(driver_mark,(15,11))
+ d.text((47,19),cfg.get('driver','bszzz'),'#fcfafa',font(20),anchor='lm')
  b=Image.new('RGBA',(216,216),'#14141d')
  p=ImageDraw.Draw(b)
  p.ellipse((19,19,196,196),outline='#ff263e',width=16)
@@ -199,7 +199,7 @@ def frame(n):
    im.paste(prev.crop((0,h,122,25)),(x,93))
    im.paste(nxt.crop((0,0,122,h)),(x,118-h))
    sector_bar(d,j,t)
- im.putalpha(panel_mask)
+ im.putalpha(native_mask)
  return im
 
 if args.preview:
@@ -207,26 +207,34 @@ if args.preview:
  for i,t in enumerate([start,a+hold1//2,b+hold1//2,end+hold1//2,end+hold1+hold2//2,end+hold1+hold2+round(fps)]):
   sheet.paste(frame(t),(0,128*i))
  sheet.save(args.preview)
-if not args.video:
+if not args.video and __name__ == '__main__':
  if not args.preview:ap.error('请输入原视频和输出路径，或使用 --preview preview.png')
  sys.exit()
-if not args.output:ap.error('缺少输出路径')
-src=Path(args.video).resolve()
-out=Path(args.output).resolve()
-if out.exists():ap.error('输出已存在，请换一个文件名')
-info=json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_streams','-of','json',str(src)]))['streams'][0]
-if abs(float(Fraction(info['avg_frame_rate'])-fps))>0.002 or Fraction(info['r_frame_rate'])!=fps:
- ap.error('请检查 fps。可变帧率请先转为固定帧率，再标点')
-if any(s.get('rotation',0) for s in info.get('side_data_list',[])):ap.error('请先把旋转信息应用到视频像素')
-N=int(info.get('nb_frames') or subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-count_frames','-show_entries','stream=nb_read_frames','-of','csv=p=0',str(src)]))
-if end>=N:ap.error('冲线帧超出视频范围')
-if N-end<4*fps:print('提示：冲线后素材不足 4 秒，结算可能显示不完整。',file=sys.stderr)
-W,H=info['width'],info['height']
-r=min(W/1440,H/1080)
-def even(v):return round(v*r/2)*2
-x,y=even(150),H-even(176)
-cmd=['ffmpeg','-v','error','-n','-i',str(src),'-f','rawvideo','-pixel_format','rgba','-video_size','372x128','-framerate',str(fps),'-i','-','-filter_complex',f'[1:v]scale={even(372)}:{even(128)}:flags=lanczos[h];[0:v][h]overlay={x}:{y}:shortest=1[v]','-map','[v]','-map','0:a:0?','-c:a','copy','-c:v','libx264','-preset','veryfast','-crf','16','-threads','8','-pix_fmt','yuv420p','-movflags','+faststart','-map_metadata','-1',str(out)]
-with subprocess.Popen(cmd,stdin=subprocess.PIPE) as child:
- for n in range(N):child.stdin.write(frame(n).tobytes())
- child.stdin.close()
- if child.wait():sys.exit('导出失败，请检查 FFmpeg 输出')
+if args.video:
+ if not args.output:ap.error('缺少输出路径')
+ src=Path(args.video).resolve()
+ out=Path(args.output).resolve()
+ if out.exists():ap.error('输出已存在，请换一个文件名')
+ info=json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_streams','-of','json',str(src)]))['streams'][0]
+ if abs(float(Fraction(info['avg_frame_rate'])-fps))>0.002 or Fraction(info['r_frame_rate'])!=fps:
+  ap.error('请检查 fps。可变帧率请先转为固定帧率，再标点')
+ if any(s.get('rotation',0) for s in info.get('side_data_list',[])):ap.error('请先把旋转信息应用到视频像素')
+ N=int(info.get('nb_frames') or subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-count_frames','-show_entries','stream=nb_read_frames','-of','csv=p=0',str(src)]))
+ if end>=N:ap.error('冲线帧超出视频范围')
+ if N-end<4*fps:print('提示：冲线后素材不足 4 秒，结算可能显示不完整。',file=sys.stderr)
+ W,H=info['width'],info['height']
+ r=min(W/1440,H/1080)
+ def even(v):return round(v*r/2)*2
+ x,y=even(150),H-even(176)
+ size=(even(372),even(128))
+ output_mask=panel_mask.resize(size,Image.Resampling.LANCZOS)
+ def output_frame(n):
+  # Use the same full-resolution matte as the companion telemetry panel.
+  im=frame(n).convert('RGB').resize(size,Image.Resampling.LANCZOS)
+  im.putalpha(output_mask)
+  return im
+ cmd=['ffmpeg','-v','error','-n','-i',str(src),'-f','rawvideo','-pixel_format','rgba','-video_size',f'{size[0]}x{size[1]}','-framerate',str(fps),'-i','-','-filter_complex',f'[0:v][1:v]overlay={x}:{y}:shortest=1[v]','-map','[v]','-map','0:a:0?','-c:a','copy','-c:v','libx264','-preset','veryfast','-crf','16','-threads','8','-pix_fmt','yuv420p','-movflags','+faststart','-map_metadata','-1',str(out)]
+ with subprocess.Popen(cmd,stdin=subprocess.PIPE) as child:
+  for n in range(N):child.stdin.write(output_frame(n).tobytes())
+  child.stdin.close()
+  if child.wait():sys.exit('导出失败，请检查 FFmpeg 输出')
