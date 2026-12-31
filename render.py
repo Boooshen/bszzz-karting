@@ -51,14 +51,23 @@ if ref:
  diff=[x/fps-y for x,y in zip(spans,times)]
  diff.append(sum(diff))
 else:diff=[None]*4
-green=[x is not None and x>0 and cents(x)>0 for x in diff]
+# A running clock has no result. Keep ties at display precision neutral too.
+WHITE='#fcfafa'
+def result_colors(delta):
+ # main digits, labels / gaps, completed sector bar
+ if delta is None or cents(delta)==0:
+  return WHITE,'#e1e1eb','#c0c0ce'
+ if delta<0:
+  return '#d269ff','#db75ff','#c854ff'
+ return '#51f592','#51f592','#20e477'
+colors=[result_colors(delta) for delta in diff]
 splits=spans+[end-start]
 events=[]
 for i,(t,n,delta) in enumerate(zip(bounds+[end+hold1],splits,diff)):
  gap=f'{cents(delta)/100:.2f}' if ref else ''
  if len(gap)>6 or len(fmt(n,2))>6:ap.error('本模板适用小于 1000 秒的圈速与差值')
  events.append((t,n,hold1 if i<3 else hold2,gap))
- print(['S1','S2','S3','LAP'][i],fmt(n,3),('+' if green[i] else '-' if ref and cents(delta) else '')+gap)
+ print(['S1','S2','S3','LAP'][i],fmt(n,3),(('+' if delta>0 else '-') if ref and cents(delta) else '')+gap)
 def number(im,x,y,s,h,color):
  if len(s)>5 and h==31:
   tmp=Image.new('RGBA',(180,44),'#181822')
@@ -88,7 +97,7 @@ def sector_bar(d,j,progress):
  d.rounded_rectangle((left,118,right,120),radius=1,fill='#464656')
  if progress>0:
   end_x=left+round((right-left)*progress)
-  d.rounded_rectangle((left,118,end_x,120),radius=1,fill='#20e477' if green[j] else '#c854ff')
+  d.rounded_rectangle((left,118,end_x,120),radius=1,fill=colors[j][2])
 # Both marks share a 16 px cap height. Rasterize once at high resolution
 # so the S and its ring stay distinct in both previews and full-size video.
 def make_header():
@@ -125,8 +134,8 @@ def base(n):
   x=124*j
   sector_bar(d,j,float(n>=t))
   if n>=t:
-   d.text((x+16,105),'S'+str(j+1),'#51f592' if green[j] else '#db75ff',font(13),anchor='lm')
-   number(im,x+43,99,v,12,'#51f592' if green[j] else '#db75ff')
+   d.text((x+16,105),'S'+str(j+1),colors[j][1],font(13),anchor='lm')
+   number(im,x+43,99,v,12,colors[j][1])
   else:d.text((x+62,105),'S'+str(j+1),'#d9d9e1',font(13),anchor='mm')
  if n>=end and estimated:d.text((340,68),'EST.','#d9d9e1',font(10),anchor='mm')
  return im
@@ -142,7 +151,7 @@ def ease(t):
 def smooth(t):
  t=max(0,min(1,t))
  return t*t*(3-2*t)
-def digits(t,c='#d269ff'):
+def digits(t,c=WHITE):
  a=Image.new('RGBA',(135,44),bg)
  number(a,4,9,fmt(t,2),31,c)
  return a
@@ -154,7 +163,7 @@ def frame(n):
  idx=sum(n>=v for v in bounds)
  im=panels[idx].copy()
  elapsed=max(0,min(n-start,end-start))
- im.paste(digits(elapsed,"#51f592" if n>=end+hold1 and green[3] else "#d269ff"),(46,42))
+ im.paste(digits(elapsed,colors[3][0] if n>=end+hold1 else WHITE),(46,42))
  for j,(b,split,hold,gap) in enumerate(events):
   raw=n-b
   if raw<0 or (j==2 and raw>=hold):continue
@@ -162,11 +171,12 @@ def frame(n):
   scale=60000/1001/float(fps)
   k=min(raw*scale,16) if raw<hold else hold+(raw-hold)*scale
   if k>=hold+10:continue
-  c='#db75ff' if not green[j] else '#51f592'
-  main='#d269ff' if not green[j] else c
+  main,c,_=colors[j]
   d=ImageDraw.Draw(im)
   if k<hold:
-   if j in (1,2,3) and k<10:roll(im,digits(spans[2] if j==3 else b-start-1),digits(split,main), (k+1)/10)
+   if j in (1,2,3) and k<10:
+    old=digits(spans[2],colors[2][0]) if j==3 else digits(b-start-1)
+    roll(im,old,digits(split,main),(k+1)/10)
    else:
     d.rectangle((35,42,178,86),bg)
     im.paste(digits(split,main),(46-round((8 if not j else 0)*(1-ease((k+1)/12))),42))
@@ -186,7 +196,7 @@ def frame(n):
     g=ImageDraw.Draw(side)
     g.text((74,12),caption,'#f1f1f7',font(cap_size),anchor='mm')
     if cents(diff[j]):g.rectangle((30,32,42,34),c)
-    if green[j]:g.rectangle((35,27,37,39),c)
+    if diff[j]>0 and cents(diff[j]):g.rectangle((35,27,37,39),c)
     if estimated:g.text((132,34),"EST.","#d9d9e1",font(10),anchor="mm")
     gh={4:21,5:17,6:14}[len(gap)]
     number(side,47,23+(21-gh)//2,gap,gh,c)
@@ -220,8 +230,10 @@ def frame(n):
  return im
 
 if args.preview:
- sheet=Image.new('RGBA',(372,128*6))
- for i,t in enumerate([start,a+hold1//2,b+hold1//2,end+hold1//2,end+hold1+hold2//2,end+hold1+hold2+round(fps)]):
+ states=[(start+a)//2,a+hold1//2,(a+hold1+b)//2,b+hold1//2,
+         (b+hold1+end)//2,end+hold1//2,end+hold1+hold2//2,end+hold1+hold2+round(fps)]
+ sheet=Image.new('RGBA',(372,128*len(states)))
+ for i,t in enumerate(states):
   sheet.paste(frame(t),(0,128*i))
  sheet.save(args.preview)
 if not args.video and __name__ == '__main__':
@@ -236,7 +248,13 @@ if args.video:
  if abs(float(Fraction(info['avg_frame_rate'])-fps))>0.002 or Fraction(info['r_frame_rate'])!=fps:
   ap.error('请检查 fps。可变帧率请先转为固定帧率，再标点')
  if any(s.get('rotation',0) for s in info.get('side_data_list',[])):ap.error('请先把旋转信息应用到视频像素')
- N=int(info.get('nb_frames') or subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-count_frames','-show_entries','stream=nb_read_frames','-of','csv=p=0',str(src)]))
+ # MP4 edit lists can hide keyframe preroll that nb_frames includes.
+ N=int(info.get('nb_frames') or 0)
+ if not N or ('duration' in info and abs(Fraction(info['duration'])*fps-N)>1):
+  flags=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0',
+   '-show_packets','-show_entries','packet=flags','-of','json',str(src)])
+  N=sum('D' not in pkt['flags'] for pkt in json.loads(flags)['packets'])
+  print('Visible frames:',N)
  if end>=N:ap.error('冲线帧超出视频范围')
  if N-end<4*fps:print('提示：冲线后素材不足 4 秒，结算可能显示不完整。',file=sys.stderr)
  W,H=info['width'],info['height']
