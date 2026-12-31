@@ -6,7 +6,7 @@ from PIL import Image, ImageFont, ImageDraw
 assets=Path(__file__).resolve().parent/'assets'
 glyph={str(i):Image.open(assets/f'{i}.png').convert('L') for i in range(10)}
 with Image.open(assets/'bszzz-bz.png') as mark:
- driver_mark=mark.convert('RGBA').resize((24,16),Image.Resampling.LANCZOS)
+ driver_mark=mark.convert('RGBA')
 def font(n):
  return ImageFont.truetype(str(assets/'Montserrat_700Bold.ttf'),n)
 ap=argparse.ArgumentParser()
@@ -89,21 +89,38 @@ def sector_bar(d,j,progress):
  if progress>0:
   end_x=left+round((right-left)*progress)
   d.rounded_rectangle((left,118,end_x,120),radius=1,fill='#20e477' if green[j] else '#c854ff')
+# Both marks share a 16 px cap height. Rasterize once at high resolution
+# so the S and its ring stay distinct in both previews and full-size video.
+def make_header():
+ scale=8
+ mid=19*scale
+ icon=16*scale
+ header=Image.new('RGBA',(372*scale,38*scale),'#14141d')
+ header.alpha_composite(driver_mark.resize((24*scale,icon),Image.Resampling.LANCZOS),(15*scale,mid-icon//2))
+ pen=ImageDraw.Draw(header)
+ def centered(text,face,cx,color):
+  l,t,r,b=pen.textbbox((0,0),text,font=face)
+  pen.text((round(cx-(l+r)/2),round(mid-(t+b)/2)),text,color,face)
+ name=cfg.get('driver','bszzz')
+ face=font(20*scale)
+ l,_,r,_=pen.textbbox((0,0),name,font=face)
+ centered(name,face,47*scale+(l+r)/2,'#fcfafa')
+ x=header.width-15*scale-icon
+ top=mid-icon//2
+ pen.ellipse((x,top,x+icon-1,top+icon-1),outline='#ff263e',width=12)
+ centered('S',font(12*scale),x+icon//2,'#ff263e')
+ return header.convert('RGB')
+header=make_header()
+def scaled_header(size):
+ return header.resize((size[0],round(38*size[1]/128)),Image.Resampling.LANCZOS)
+native_header=scaled_header((372,128))
 def base(n):
  im=Image.new('RGBA',(372,128))
  d=ImageDraw.Draw(im)
  d.rectangle((0,0,371,127),'#181822')
  d.rectangle((0,0,371,38),'#14141d')
  d.line((15,39,356,39),'#5789cd',1)
- im.alpha_composite(driver_mark,(15,11))
- d.text((47,19),cfg.get('driver','bszzz'),'#fcfafa',font(20),anchor='lm')
- b=Image.new('RGBA',(216,216),'#14141d')
- p=ImageDraw.Draw(b)
- p.ellipse((19,19,196,196),outline='#ff263e',width=16)
- f=font(116)
- x,y,r,h=p.textbbox((0,0),'S',font=f)
- p.text((108-(x+r)/2,108-(y+h)/2),'S','#ff263e',font=f,stroke_width=2)
- im.paste(b.resize((36,36),Image.Resampling.LANCZOS),(316,1))
+ im.paste(native_header,(0,0))
  for j,(t,v) in enumerate(zip(bounds,[fmt(n,3) for n in spans])):
   x=124*j
   sector_bar(d,j,float(n>=t))
@@ -228,9 +245,11 @@ if args.video:
  x,y=even(150),H-even(176)
  size=(even(372),even(128))
  output_mask=panel_mask.resize(size,Image.Resampling.LANCZOS)
+ output_header=scaled_header(size)
  def output_frame(n):
   # Use the same full-resolution matte as the companion telemetry panel.
   im=frame(n).convert('RGB').resize(size,Image.Resampling.LANCZOS)
+  im.paste(output_header,(0,0))
   im.putalpha(output_mask)
   return im
  cmd=['ffmpeg','-v','error','-n','-i',str(src),'-f','rawvideo','-pixel_format','rgba','-video_size',f'{size[0]}x{size[1]}','-framerate',str(fps),'-i','-','-filter_complex',f'[0:v][1:v]overlay={x}:{y}:shortest=1[v]','-map','[v]','-map','0:a:0?','-c:a','copy','-c:v','libx264','-preset','veryfast','-crf','16','-threads','8','-pix_fmt','yuv420p','-movflags','+faststart','-map_metadata','-1',str(out)]
